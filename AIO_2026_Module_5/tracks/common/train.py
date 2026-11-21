@@ -31,9 +31,9 @@ def train_one_epoch(model, loader, criterion, optimizer, device):
 
 
 def evaluate(model, loader, criterion, device):
-    model.eval()                                   # chế độ đánh giá
+    model.eval()                                   # evaluation mode
     total_loss, correct, n = 0.0, 0, 0
-    with torch.no_grad():                          # không tính gradient
+    with torch.no_grad():                          # no gradient tracking
         for images, labels in loader:
             images, labels = images.to(device), labels.to(device)
             logits = model(images)
