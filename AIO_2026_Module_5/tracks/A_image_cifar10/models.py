@@ -59,6 +59,34 @@ class CNN12(nn.Module):
         x = self.classifier(x)
         return x
 
+class LeNetClassifier(nn.Module):
+
+    def __init__(self, num_classes, in_channels=1, img_size=28):
+        super().__init__()
+        self.conv1 = nn.Conv2d(in_channels, 6, kernel_size=5, padding="same")
+        self.avg_pool_1 = nn.AvgPool2d(kernel_size=2)
+        self.conv2 = nn.Conv2d(6, 16, kernel_size=5)
+        self.avg_pool_2 = nn.AvgPool2d(kernel_size=2)
+        self.flatten = nn.Flatten()
+
+        # Spatial size after the feature extractor: same conv -> /2 -> -4 -> /2
+        size = ((img_size // 2) - 4) // 2  # 28 -> 5, 150 -> 35
+        self.fc_1 = nn.Linear(16 * size * size, 120)
+        self.fc_2 = nn.Linear(120, 84)
+        self.fc_3 = nn.Linear(84, num_classes)
+        self.relu = nn.ReLU()
+
+    def forward(self, x):
+        x = self.avg_pool_1(self.relu(self.conv1(x)))
+        x = self.avg_pool_2(self.relu(self.conv2(x)))
+        x = self.flatten(x)
+        x = self.relu(self.fc_1(x))
+        x = self.relu(self.fc_2(x))
+        return self.fc_3(x)  # logits, no activation (CrossEntropyLoss applies softmax)
+
+
 if __name__ == "__main__":
     from torchsummary import summary
     summary(CNN12(residual=True), (3, 32, 32), device="cpu")
+    summary(LeNetClassifier(num_classes=10), (1, 28, 28), device="cpu")
+    summary(LeNetClassifier(num_classes=5, in_channels=3, img_size=150), (3, 150, 150), device="cpu")

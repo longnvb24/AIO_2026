@@ -5,9 +5,11 @@ Lessons covered: 02, 04, 06 (image part), 08, 11, 17, 12. See `../README.md` for
 | File | What it holds |
 |---|---|
 | `data.py` | `get_cifar10_loaders()`: CIFAR-10 loaders with optional z-score normalisation and augmentation |
-| `models.py` | `CNN12` (4 blocks x 3 conv layers) with switches for init, activation, BatchNorm and residual blocks |
+| `models.py` | `CNN12` (4 blocks x 3 conv layers) with switches for init, activation, BatchNorm and residual blocks; `LeNetClassifier` (lesson 06) |
 | `00_sanity_checks.ipynb` | Data and model shape checks |
 | `04_how_to_train.ipynb` | Lesson 04 experiments |
+| `06_lenet.ipynb` | Lesson 06: LeNet on MNIST and Cassava Leaf Disease |
+| `checkpoints/` | Saved model weights (not committed) |
 | `results/` | One JSON history per experiment, plus comparison plots |
 
 ## Lesson 04: making a deep CNN trainable
@@ -49,3 +51,18 @@ Accuracy reported at the final epoch.
 5. Every technique that worked takes train accuracy above 92%: depth was not the problem,
    optimisation was. All of them now overfit (gaps of 12-23 points), which is the topic of
    lesson 08 (CNN Generalization).
+
+## Lesson 06: LeNet on MNIST and Cassava
+
+`LeNetClassifier`: conv 6@5x5 (same) → avgpool → conv 16@5x5 → avgpool → FC 120 → 84 → classes.
+Adam (lr = 2e-4), batch size 256, 10 epochs, seed 42. MNIST uses a 90/10 train/valid split with
+mean/std computed on the train portion only.
+
+| Dataset | Input | Params | Train acc | Valid acc | Test acc |
+|---|---|---|---|---|---|
+| MNIST | 1x28x28 | 61,706 | 97.4% | 97.1% | 97.4% |
+| Cassava (5 classes) | 3x150x150 | ~2.4M (mostly `fc_1`) | 55.4% | 54.2% | 54.6% |
+
+On Cassava the model predicts the majority class `cmd` (47% of train) for the first 4 epochs and
+ends only ~8 points above that baseline. It underfits: train and valid accuracy are nearly equal
+and both losses are still falling at epoch 10.
