@@ -43,13 +43,25 @@ def evaluate(model, loader, criterion, device):
             n += images.size(0)
     return total_loss / n, correct / n
 
-def fit(model, train_loader, test_loader, criterion, optimizer, device, epochs=20):
+def fit(model, train_loader, test_loader, criterion, optimizer, device, epochs=20,
+        scheduler=None, verbose=False):
+    """Train for `epochs` epochs. Pass the validation loader as `test_loader` when tuning.
+
+    If a scheduler is given, it steps once per epoch, after evaluation.
+    Each history row also records the learning rate used in that epoch.
+    """
     history = []
     for epoch in range(1, epochs + 1):
+        lr = optimizer.param_groups[0]["lr"]          # lr used during this epoch
         tr_loss, tr_acc = train_one_epoch(model, train_loader, criterion, optimizer, device)
         te_loss, te_acc = evaluate(model, test_loader, criterion, device)
-        history.append({"epoch": epoch, "train_acc": tr_acc, "test_acc": te_acc,
+        if scheduler is not None:
+            scheduler.step()                          # once per epoch, after training
+        history.append({"epoch": epoch, "lr": lr, "train_acc": tr_acc, "test_acc": te_acc,
                         "train_loss": tr_loss, "test_loss": te_loss})
+        if verbose:
+            print(f"epoch {epoch:2d} | lr {lr:.2e} | train loss {tr_loss:.4f} acc {tr_acc:.4f}"
+                  f" | eval loss {te_loss:.4f} acc {te_acc:.4f}")
     return history
 
 def save_history(history, name):

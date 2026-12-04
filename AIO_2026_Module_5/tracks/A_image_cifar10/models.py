@@ -1,6 +1,6 @@
 import torch.nn as nn
 
-def conv_block(c_in, c_out, n_convs=3, activation=nn.ReLU, use_bn=False):
+def conv_block(c_in, c_out, n_convs=3, activation=nn.ReLU, use_bn=False, dropout=0.0):
     layers = []
     ch = c_in
     for i in range(n_convs):
@@ -10,12 +10,14 @@ def conv_block(c_in, c_out, n_convs=3, activation=nn.ReLU, use_bn=False):
         layers.append(activation())
         ch = c_out
     layers.append(nn.MaxPool2d(2,2))
+    if dropout > 0:
+        layers.append(nn.Dropout(dropout))
     return nn.Sequential(*layers)
 
 class ResBlock(nn.Module):
-    def __init__(self, c_in, c_out, activation=nn.ReLU, use_bn=False):
+    def __init__(self, c_in, c_out, activation=nn.ReLU, use_bn=False, dropout=0.0):
         super().__init__()
-        self.body = conv_block(c_in, c_out, activation=activation, use_bn=use_bn)
+        self.body = conv_block(c_in, c_out, activation=activation, use_bn=use_bn, dropout=dropout)
         self.shortcut = nn.Sequential(
             nn.Conv2d(c_in, c_out, kernel_size=3, stride=2, padding=1),
             activation()
@@ -25,14 +27,14 @@ class ResBlock(nn.Module):
         return self.body(x) + self.shortcut(x)
 
 class CNN12(nn.Module):
-    def __init__(self, channels=(64, 128, 256, 512), num_classes=10, init="glorot", activation=nn.ReLU, use_bn=False, residual=False):
+    def __init__(self, channels=(64, 128, 256, 512), num_classes=10, init="glorot", activation=nn.ReLU, use_bn=False, residual=False, dropout=0.0):
         super().__init__()
         blocks, c_in = [], 3
         for c_out in channels:
             if residual:
-                blocks.append(ResBlock(c_in, c_out, activation=activation, use_bn=use_bn))
+                blocks.append(ResBlock(c_in, c_out, activation=activation, use_bn=use_bn, dropout=dropout))
             else:
-                blocks.append(conv_block(c_in, c_out, activation=activation, use_bn=use_bn))
+                blocks.append(conv_block(c_in, c_out, activation=activation, use_bn=use_bn, dropout=dropout))
             c_in = c_out
         self.features = nn.Sequential(*blocks)
         size = 32 // 2 ** len(channels)

@@ -1,7 +1,7 @@
 from pathlib import Path
-
+import torch
 from torchvision import datasets, transforms
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, Subset
 
 # Shared data folder for every track: tracks/data/
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
@@ -36,3 +36,42 @@ def get_cifar10_loaders(batch_size=64, z_score=False, data_augmentation=False):
     test_loader  = DataLoader(test_set,  batch_size=batch_size, shuffle=False)
 
     return train_loader, test_loader
+
+def get_cifar10_splits(batch_size=64, valid_size=5000, seed=42,
+                       z_score=True, crop_flip=False, random_erasing=False):
+    """Train / valid / test loaders for lesson 08.
+
+    The 50,000 training images are split into train (45,000) and valid (5,000) with a fixed seed.
+    Augmentation is applied to the train split only; valid and test use eval_transform.
+    """
+    # 1. Transforms
+    normalize = [transforms.Normalize(CIFAR10_MEAN, CIFAR10_STD)] if z_score else []
+
+    eval_transform = transforms.Compose([transforms.ToTensor(), *normalize])
+
+    train_steps = []
+    if crop_flip:   # works on PIL images, so before ToTensor
+        train_steps += [transforms.RandomCrop(32, padding=2),
+                        transforms.RandomHorizontalFlip()]
+    train_steps += [transforms.ToTensor(), *normalize]
+    if random_erasing:      # works on tensors, so after ToTensor
+        train_steps.append(transforms.RandomErasing(p=0.75, scale=(0.01, 0.3),
+                                                    ratio=(1.0, 1.0), value=0))
+    train_transform = transforms.Compose(train_steps)
+
+    # 2. Split indices with a fixed seed
+    g = torch.Generator().manual_seed(seed)
+    perm = torch.randperm(50000, generator=g)
+    valid_idx, train_idx = perm[:valid_size].tolist(), perm[valid_size:].tolist()
+
+    # 3. Base dataset created twice so each split keeps its own transform
+    train_data = Subset(datasets.CIFAR10(DATA_DIR, train=True, download=True, transform=train_transform), train_idx)
+    valid_data = Subset(datasets.CIFAR10(DATA_DIR, train=True, download=True, transform=eval_transform), valid_idx)
+    test_data = datasets.CIFAR10(DATA_DIR, train=False, download=True, transform=eval_transform)
+
+    # 4. Loaders: only train is shuffled
+    train_loader = DataLoader(train_data, batch_size=batch_size, shuffle=True)
+    valid_loader = DataLoader(valid_data, batch_size=batch_size, shuffle=False)
+    test_loader = DataLoader(test_data, batch_size=batch_size, shuffle=False)
+
+    return train_loader, valid_loader, test_loader
